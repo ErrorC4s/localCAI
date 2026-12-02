@@ -178,6 +178,12 @@
     return true;
   }
 
+  // for the auto-backup build (src/autobackup.js, same content-script world): read-only access
+  globalThis.LocalCAIBridge = {
+    count: () => captures.length,
+    doc: () => globalThis.LocalCAINormalize.normalize(captures, { version: chrome.runtime.getManifest().version }),
+  };
+
   chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     const N = globalThis.LocalCAINormalize;
     if (msg?.type === "stats") {

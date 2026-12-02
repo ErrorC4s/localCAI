@@ -69,5 +69,29 @@ $("load-all").onclick = async () => {
 };
 $("clear").onclick = async () => { await ask("clear"); refresh(); };
 
+// Auto backup settings (only in the personal build, which has storage + a background worker)
+if (chrome.storage && chrome.runtime.getManifest().background) {
+  const box = document.createElement("div");
+  box.className = "auto";
+  box.innerHTML = `<label class="check">Auto backup <select id="auto-every">
+      <option value="0">off</option><option value="10">every 10 min</option>
+      <option value="30">every 30 min</option><option value="60">every hour</option></select></label>
+    <p id="auto-last" class="hint">Saves to Downloads/localCAI-backup while a chat is open, and when you leave it.</p>`;
+  $("main").insertBefore(box, $("raw"));
+  const show = async () => {
+    const s = await chrome.storage.local.get({ autoOn: true, autoEvery: 30, lastBackup: null });
+    $("auto-every").value = s.autoOn ? String(s.autoEvery) : "0";
+    const l = s.lastBackup;
+    if (l) $("auto-last").textContent = `Last backup ${new Date(l.at).toLocaleString()}: ${l.turns} messages (${l.reason}).`;
+  };
+  $("auto-every").onchange = async () => {
+    const v = +$("auto-every").value;
+    await chrome.storage.local.set(v ? { autoOn: true, autoEvery: v } : { autoOn: false });
+    show();
+  };
+  show();
+  setInterval(show, 5000);
+}
+
 refresh();
 setInterval(refresh, 1500);

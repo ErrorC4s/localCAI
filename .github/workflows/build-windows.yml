@@ -58,6 +58,8 @@ jobs:
         run: |
           node tests/e2e_extension/e2e.mjs /tmp/e2e.lcai.json
           node tests/e2e_extension/load_all.mjs
+          python tools/package_extension.py --auto
+          node tests/e2e_extension/autobackup.mjs
 
   windows:
     needs: e2e

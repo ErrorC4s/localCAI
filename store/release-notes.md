@@ -1,4 +1,9 @@
-## localCAI v0.8.54 · Extractor 0.5.8
+## localCAI v0.8.55 · Extractor 0.5.9
+
+- New, not in the store version: a personal **auto backup** build of the extractor (`python tools/package_extension.py --auto`). While a character.ai chat is open it saves what it has collected to Downloads/localCAI-backup every 10, 30 or 60 minutes (set in the popup) and when you leave the tab, only when something new arrived. It saves what the page already loaded (new messages arrive live) and never fetches anything from character.ai on its own. Import the files into localCAI: they merge by message id, so overlapping backups never duplicate. It needs two extra permissions (downloads, storage), which is why it's a separate build.
+- Extractor 0.5.9 (store version): no change you'd notice; it shares the code the auto backup build reads from.
+
+### Earlier in localCAI v0.8.54 · Extractor 0.5.8
 
 - Extractor 0.5.8: **Clear** now forgets only the collected messages. The character (and its public definition), your personas and the chat's memory stay: C.ai sends them once when the page loads, so after Clear → Load full history the export used to have the messages but no character and no memory (unless you reloaded the page first).
 
