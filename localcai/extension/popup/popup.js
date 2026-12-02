@@ -76,14 +76,17 @@ if (chrome.storage && chrome.runtime.getManifest().background) {
   box.innerHTML = `<label class="check">Auto backup <select id="auto-every">
       <option value="0">off</option><option value="10">every 10 min</option>
       <option value="30">every 30 min</option><option value="60">every hour</option></select></label>
+    <label class="check"><input type="checkbox" id="auto-full"> Load the full history the first time a chat is opened</label>
     <p id="auto-last" class="hint">Saves to Downloads/localCAI-backup while a chat is open, and when you leave it.</p>`;
   $("main").insertBefore(box, $("raw"));
   const show = async () => {
-    const s = await chrome.storage.local.get({ autoOn: true, autoEvery: 30, lastBackup: null });
+    const s = await chrome.storage.local.get({ autoOn: true, autoEvery: 30, autoFull: true, lastBackup: null });
     $("auto-every").value = s.autoOn ? String(s.autoEvery) : "0";
+    $("auto-full").checked = s.autoFull;
     const l = s.lastBackup;
     if (l) $("auto-last").textContent = `Last backup ${new Date(l.at).toLocaleString()}: ${l.turns} messages (${l.reason}).`;
   };
+  $("auto-full").onchange = () => chrome.storage.local.set({ autoFull: $("auto-full").checked });
   $("auto-every").onchange = async () => {
     const v = +$("auto-every").value;
     await chrome.storage.local.set(v ? { autoOn: true, autoEvery: v } : { autoOn: false });

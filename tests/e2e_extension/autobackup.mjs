@@ -63,4 +63,52 @@ if (d.length !== 2) fail("new messages should make a new backup");
 const last = await popup.evaluate(() => chrome.storage.local.get("lastBackup"));
 if (last.lastBackup.turns !== N + 2) fail("last backup: " + JSON.stringify(last));
 await ctx.close();
-console.log(`AUTO-BACKUP PASS — ${N} messages (${mb} MB), no backup without news, a new one after new messages`);
+
+// The page only loads the newest page; the first time the chat is seen, the full history is loaded once and
+// saved whole. Opening the chat again doesn't load it all again.
+async function fullHistoryOnce() {
+  const PAGES = 5, PER = 40;
+  const pg = (n) => { const hi = PAGES * PER - n * PER, t = []; for (let i = hi - 1; i >= hi - PER; i--) t.push(turn(i));
+    return { turns: t, meta: n < PAGES - 1 ? { next_token: "p" + (n + 1) } : {} }; };
+  const page2 = `<!doctype html><html><body>chat<script>
+    fetch("https://neo.character.ai/turns/chat-7/", { headers: { "x-from-page": "1" } }).then(r => r.json());
+  </script></body></html>`;
+  const c2 = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(), "lcai-")), {
+    headless: true, channel: "chromium", acceptDownloads: true,
+    args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`] });
+  await c2.route("https://character.ai/**", (r) => r.fulfill({ status: 200, contentType: "text/html", body: page2 }));
+  let older = 0;
+  await c2.route("https://neo.character.ai/turns/**", (r) => {
+    const req = r.request();
+    const headers = { "Access-Control-Allow-Origin": "https://character.ai", "Access-Control-Allow-Credentials": "true",
+                      "Access-Control-Allow-Headers": "x-from-page" };
+    if (req.method() === "OPTIONS") return r.fulfill({ status: 204, headers });
+    const tok = new URL(req.url()).searchParams.get("next_token");
+    if (tok) older++;
+    r.fulfill({ status: 200, contentType: "application/json", headers, body: JSON.stringify(pg(tok ? +tok.slice(1) : 0)) });
+  });
+  const w = c2.serviceWorkers()[0] || await c2.waitForEvent("serviceworker");
+  const p2 = await c2.newPage();
+  await p2.goto(`chrome-extension://${w.url().split("/")[2]}/popup/popup.html`);
+  await p2.evaluate(() => chrome.storage.local.set({ autoOn: true, autoEvery: 60, autoFull: true }));
+  const t2 = await c2.newPage();
+  await t2.goto("https://character.ai/chat/x");
+  let got;
+  for (let i = 0; i < 20; i++) {
+    await t2.waitForTimeout(2000);
+    got = await p2.evaluate(() => chrome.storage.local.get(["lastBackup", "fullDone"]));
+    if (got.lastBackup) break;
+  }
+  if (!got.lastBackup || got.lastBackup.turns !== PAGES * PER || got.lastBackup.reason !== "full history")
+    fail("first visit should save the whole chat: " + JSON.stringify(got.lastBackup));
+  if (!got.fullDone || !got.fullDone["chat-7"]) fail("the chat should be marked as saved in full");
+  const before = older;
+  await t2.reload();
+  await t2.waitForTimeout(16000);
+  if (older !== before) fail(`opening the chat again loaded the full history again (${older - before} pages)`);
+  await c2.close();
+  return PAGES * PER;
+}
+const full = await fullHistoryOnce();
+console.log(`AUTO-BACKUP PASS — ${N} messages (${mb} MB), no backup without news, a new one after new messages; `
+            + `first visit loads and saves the full history (${full} messages) once`);

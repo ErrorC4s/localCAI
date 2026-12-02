@@ -181,6 +181,10 @@
   // for the auto-backup build (src/autobackup.js, same content-script world): read-only access
   globalThis.LocalCAIBridge = {
     count: () => captures.length,
+    chatId: () => paging.chatId,
+    job: () => ({ ...job }),
+    startFull: () => loadAll(),
+    complete: () => paging.complete || (paging.reachedStart && !paging.gap && !paging.needNewest),
     doc: () => globalThis.LocalCAINormalize.normalize(captures, { version: chrome.runtime.getManifest().version }),
   };
 

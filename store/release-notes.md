@@ -1,4 +1,8 @@
-## localCAI v0.8.55 · Extractor 0.5.9
+## localCAI v0.8.56 · Extractor 0.5.10
+
+- Auto backup build: the first time a chat is opened it runs Load full history once on its own and saves the whole chat; after that it only saves what's new. Marked per chat, so opening a chat again doesn't load everything again. Can be turned off in the popup ("Load the full history the first time a chat is opened").
+
+### Earlier in localCAI v0.8.55 · Extractor 0.5.9
 
 - New, not in the store version: a personal **auto backup** build of the extractor (`python tools/package_extension.py --auto`). While a character.ai chat is open it saves what it has collected to Downloads/localCAI-backup every 10, 30 or 60 minutes (set in the popup) and when you leave the tab, only when something new arrived. It saves what the page already loaded (new messages arrive live) and never fetches anything from character.ai on its own. Import the files into localCAI: they merge by message id, so overlapping backups never duplicate. It needs two extra permissions (downloads, storage), which is why it's a separate build.
 - Extractor 0.5.9 (store version): no change you'd notice; it shares the code the auto backup build reads from.
