@@ -1,4 +1,8 @@
-## localCAI v0.8.56 · Extractor 0.5.10
+## localCAI v0.8.57 · Extractor 0.5.11
+
+- Auto backup build: picks up messages written on the phone or another computer. Those never reach the open tab, so at each backup it fetches the chat's newest messages (as reloading the page would) until they meet what it already has, and saves only if something new came in, including a swipe or an edit of the latest messages. Can be turned off in the popup.
+
+### Earlier in localCAI v0.8.56 · Extractor 0.5.10
 
 - Auto backup build: the first time a chat is opened it runs Load full history once on its own and saves the whole chat; after that it only saves what's new. Marked per chat, so opening a chat again doesn't load everything again. Can be turned off in the popup ("Load the full history the first time a chat is opened").
 

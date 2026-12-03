@@ -178,8 +178,45 @@
     return true;
   }
 
-  // for the auto-backup build (src/autobackup.js, same content-script world): read-only access
+  // Auto-backup build: messages written elsewhere (the phone app, another computer) never reach this tab, so
+  // fetch the newest pages of the open chat, as a page reload would, until they meet messages already
+  // collected. Only pages with something new (new messages, or the newest ones changed, e.g. a swipe or an
+  // edit) are kept. Returns how many new messages came in.
+  let headSig = "";
+  async function catchUp(maxPages = 30) {
+    const chatId = paging.chatId;
+    if (!chatId || job.running) return 0;
+    const url = `https://neo.character.ai/turns/${encodeURIComponent(chatId)}/`;
+    let cursor = null, added = 0;
+    for (let i = 0; i < maxPages; i++) {
+      let data;
+      try {
+        const res = await fetch(cursor ? `${url}?next_token=${encodeURIComponent(cursor)}` : url, { credentials: "include" });
+        if (!res.ok) break;
+        data = await res.json();
+      } catch { break; }
+      if (!Array.isArray(data?.turns) || chatId !== paging.chatId) break;
+      const ids = data.turns.map((tn) => tn?.turn_key?.turn_id || JSON.stringify(tn).slice(0, 120));
+      const fresh = ids.filter((id) => !seenTurns.has(id)).length;
+      let changed = false;
+      if (i === 0) {   // the newest few messages: a swipe or an edit keeps the id but changes the text
+        const sig = JSON.stringify(data.turns.slice(0, 3).map((tn) => [tn?.turn_key?.turn_id, tn?.primary_candidate_id,
+          (tn?.candidates || []).length, (tn?.candidates || []).map((c) => (c?.raw_content || "").length)]));
+        changed = headSig !== "" && sig !== headSig;
+        headSig = sig;
+      }
+      if (fresh || changed) record("http", url, Date.now(), data, Date.now(), true);
+      added += fresh;
+      if (fresh < ids.length || !data.meta || !data.meta.next_token) break;   // met what we already have
+      cursor = data.meta.next_token;
+      await sleep(300);
+    }
+    return added;
+  }
+
+  // for the auto-backup build (src/autobackup.js, same content-script world)
   globalThis.LocalCAIBridge = {
+    catchUp,
     count: () => captures.length,
     chatId: () => paging.chatId,
     job: () => ({ ...job }),

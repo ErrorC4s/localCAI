@@ -7,7 +7,7 @@
 (() => {
   const B = () => globalThis.LocalCAIBridge;
   const MIN_GAP_MS = 5 * 60 * 1000;     // leaving the tab saves too, but not more often than this
-  let settings = { autoOn: true, autoEvery: 30, autoFull: true };
+  let settings = { autoOn: true, autoEvery: 30, autoFull: true, autoRemote: true };
   let savedCount = 0, savedAt = Date.now(), busy = false;
   let fullFor = null;                 // the chat whose full history is loading now
   const tried = new Set();            // chats tried in this page visit (a stopped or failed load isn't retried)
@@ -57,9 +57,16 @@
     b.startFull();
   }
 
+  let checking = false;
   async function tick() {
     try { await fullOnce(); } catch { /* extension reloaded */ }
-    if (!fullFor && Date.now() - savedAt >= settings.autoEvery * 60 * 1000) backup("timer");
+    if (fullFor || checking || !settings.autoOn || Date.now() - savedAt < settings.autoEvery * 60 * 1000) return;
+    checking = true;
+    try {
+      // messages sent from the phone or another computer don't reach this tab: fetch the newest ones first
+      if (settings.autoRemote && B()) await B().catchUp();
+      if (!(await backup("timer"))) savedAt = Date.now();   // nothing new: check again after the next interval
+    } finally { checking = false; }
   }
   setTimeout(tick, 3000);
   setInterval(tick, 10 * 1000);

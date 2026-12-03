@@ -110,5 +110,46 @@ async function fullHistoryOnce() {
   return PAGES * PER;
 }
 const full = await fullHistoryOnce();
+
+// Messages written on the phone never reach the open tab: at each backup the newest messages are fetched,
+// and a backup is made only when something new came in.
+async function fromThePhone() {
+  let serverTurns = [turn(1), turn(0)];   // newest first
+  const page3 = `<!doctype html><html><body>chat<script>
+    fetch("https://neo.character.ai/turns/chat-7/", { headers: { "x-from-page": "1" } }).then(r => r.json());
+  </script></body></html>`;
+  const c3 = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(), "lcai-")), {
+    headless: true, channel: "chromium", acceptDownloads: true,
+    args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`] });
+  await c3.route("https://character.ai/**", (r) => r.fulfill({ status: 200, contentType: "text/html", body: page3 }));
+  let checks = 0;
+  await c3.route("https://neo.character.ai/turns/**", (r) => {
+    const req = r.request();
+    const headers = { "Access-Control-Allow-Origin": "https://character.ai", "Access-Control-Allow-Credentials": "true",
+                      "Access-Control-Allow-Headers": "x-from-page" };
+    if (req.method() === "OPTIONS") return r.fulfill({ status: 204, headers });
+    if (!req.headers()["x-from-page"]) checks++;
+    r.fulfill({ status: 200, contentType: "application/json", headers, body: JSON.stringify({ turns: serverTurns, meta: {} }) });
+  });
+  const w = c3.serviceWorkers()[0] || await c3.waitForEvent("serviceworker");
+  const p3 = await c3.newPage();
+  await p3.goto(`chrome-extension://${w.url().split("/")[2]}/popup/popup.html`);
+  await p3.evaluate(() => chrome.storage.local.set({ autoOn: true, autoEvery: 0.1, autoFull: false, autoRemote: true }));
+  const t3 = await c3.newPage();
+  await t3.goto("https://character.ai/chat/x");
+  const last = async () => (await p3.evaluate(() => chrome.storage.local.get("lastBackup"))).lastBackup;
+  const waitTurns = async (n, ms) => { for (let t = 0; t < ms; t += 2000) { const l = await last(); if (l && l.turns === n) return l; await t3.waitForTimeout(2000); } return last(); };
+  let l = await waitTurns(2, 40000);
+  if (!l || l.turns !== 2) fail("first backup: " + JSON.stringify(l));
+  const firstAt = l.at;
+  await t3.waitForTimeout(20000);                              // nothing new on the server: checked, not saved
+  if ((await last()).at !== firstAt) fail("saved again with nothing new");
+  if (!checks) fail("never checked for new messages");
+  serverTurns = [turn(3), turn(2), ...serverTurns];            // two messages written on the phone
+  l = await waitTurns(4, 40000);
+  if (!l || l.turns !== 4) fail("messages from the phone weren't picked up: " + JSON.stringify(l));
+  await c3.close();
+}
+await fromThePhone();
 console.log(`AUTO-BACKUP PASS — ${N} messages (${mb} MB), no backup without news, a new one after new messages; `
-            + `first visit loads and saves the full history (${full} messages) once`);
+            + `first visit loads and saves the full history (${full} messages) once; messages from the phone are picked up`);
