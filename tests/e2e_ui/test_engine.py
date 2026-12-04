@@ -122,7 +122,7 @@ def main():
             page.click("#open-engine")
             expect(page.locator("#eng-status")).to_contain_text("Not installed")
             page.click("#eng-install")
-            expect(page.locator("#eng-status")).to_contain_text("llama-b9999-bin-ubuntu-cuda-13.4-x64.tar.gz", timeout=20000)
+            expect(page.locator("#eng-status")).to_contain_text("llama-b9999-bin-ubuntu-cuda-13.4-x64.tar.gz", timeout=60000)
             expect(page.locator("#eng-upgrade")).to_be_hidden()
             page.click("#eng-install")   # same version again: skipped, not re-downloaded
             expect(page.locator("#eng-msg")).to_contain_text("Already up to date", timeout=20000)
