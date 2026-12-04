@@ -61,6 +61,13 @@
     return paging.lastPageAt > since;
   }
   const turnCount = () => seenTurns.size; // cheap: updated as pages arrive
+  // a request that never answers must not hang Load full history (and, in the auto-backup build, every backup)
+  async function fetchPage(url, ms = 30000) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), ms);
+    try { return await fetch(url, { credentials: "include", signal: ctl.signal }); }
+    finally { clearTimeout(timer); }
+  }
 
   function findScroller() {
     let best = null, bestScore = 0;
@@ -140,13 +147,13 @@
     else return false;
     const chatId = paging.chatId;
     let retries = 0, atStart = false;
+    const seenTokens = new Set();
     while (!job.stopped && round === paging.round && chatId === paging.chatId) {
       const url = `https://neo.character.ai/turns/${encodeURIComponent(chatId)}/`;
       const t0 = Date.now();
       let res;
       try {
-        res = await fetch(cursor ? `${url}?next_token=${encodeURIComponent(cursor)}` : url,
-                          { credentials: "include" });
+        res = await fetchPage(cursor ? `${url}?next_token=${encodeURIComponent(cursor)}` : url);
       } catch { return false; }
       if (res.status === 429 || res.status >= 500) {          // busy: back off, then fall back
         if (++retries > 3) return false;
@@ -163,6 +170,15 @@
       record("http", url, Date.now(), data, t0, true);
       if (!cursor) Object.assign(paging, { needNewest: false, cleared: false });
       job.turns = turnCount();
+      // A next_token this run has already followed means the paging goes round in circles (C.ai handing back
+      // the same pages): stop instead of asking forever. (Pages we already have aren't a sign of that: after
+      // Clear the run walks back over pages it collected before.)
+      const nextTok = data?.meta?.next_token;
+      if (nextTok && seenTokens.has(nextTok)) {
+        job.message = `C.ai kept sending the same messages; stopped at ${job.turns}. Press Load full history to try again.`;
+        return true;
+      }
+      if (nextTok) seenTokens.add(nextTok);
       if (!data.turns.length || !data.meta || !data.meta.next_token) {
         atStart = true;
         Object.assign(paging, { reachedStart: true, complete: true, resume: null, gap: false });
@@ -191,7 +207,7 @@
     for (let i = 0; i < maxPages; i++) {
       let data;
       try {
-        const res = await fetch(cursor ? `${url}?next_token=${encodeURIComponent(cursor)}` : url, { credentials: "include" });
+        const res = await fetchPage(cursor ? `${url}?next_token=${encodeURIComponent(cursor)}` : url);
         if (!res.ok) break;
         data = await res.json();
       } catch { break; }
@@ -220,6 +236,7 @@
     count: () => captures.length,
     chatId: () => paging.chatId,
     job: () => ({ ...job }),
+    stop: () => { job.stopped = true; },
     startFull: () => loadAll(),
     complete: () => paging.complete || (paging.reachedStart && !paging.gap && !paging.needNewest),
     doc: () => globalThis.LocalCAINormalize.normalize(captures, { version: chrome.runtime.getManifest().version }),

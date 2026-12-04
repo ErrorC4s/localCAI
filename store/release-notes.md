@@ -1,4 +1,9 @@
-## localCAI v0.8.57 · Extractor 0.5.11
+## localCAI v0.8.58 · Extractor 0.5.12
+
+- Extractor 0.5.12: Load full history can no longer hang. A request C.ai never answers now gives up after 30 seconds, and if C.ai keeps handing back the same pages (the paging going round in circles) the load stops with a message instead of asking forever.
+- Auto backup build: a load that hasn't brought a new message in 10 minutes is stopped, so it can't hold up the backups (before, one stuck load meant no backups at all).
+
+### Earlier in localCAI v0.8.57 · Extractor 0.5.11
 
 - Auto backup build: picks up messages written on the phone or another computer. Those never reach the open tab, so at each backup it fetches the chat's newest messages (as reloading the page would) until they meet what it already has, and saves only if something new came in, including a swipe or an edit of the latest messages. Can be turned off in the popup.
 

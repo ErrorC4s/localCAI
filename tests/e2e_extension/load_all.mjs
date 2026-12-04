@@ -299,6 +299,42 @@ async function stopInGap() {
   console.log(`stop in the gap, load again: ${s.job.message} (had ${mid.turns} at Stop); ids t0..t99 in order`);
 }
 
+// C.ai hands back the same page over and over (the paging goes round in circles): Load full history must
+// stop on its own instead of asking forever (which also held up every auto backup).
+async function goingInCircles() {
+  const ctx = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(), "lcai-")), {
+    headless: true, channel: "chromium", args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`] });
+  await ctx.route("https://character.ai/**", (r) => r.fulfill({ status: 200, contentType: "text/html", body: HTML }));
+  let asked = 0;
+  await ctx.route("https://neo.character.ai/turns/**", (r) => {
+    const req = r.request();
+    const tok = new URL(req.url()).searchParams.get("next_token");
+    const headers = { "Access-Control-Allow-Origin": "https://character.ai", "Access-Control-Allow-Credentials": "true",
+      "Access-Control-Allow-Headers": "x-from-page" };
+    if (req.method() === "OPTIONS") return r.fulfill({ status: 204, headers });
+    if (!req.headers()["x-from-page"]) asked++;
+    // p0 then p1, and from then on p1 again and again, always pointing at itself
+    const body = tok ? { ...page(1), meta: { next_token: "p1" } } : page(0);
+    r.fulfill({ status: 200, contentType: "application/json", headers, body: JSON.stringify(body) });
+  });
+  const tab = await ctx.newPage();
+  await tab.goto("https://character.ai/chat/x");
+  await tab.waitForTimeout(800);
+  const popup = await ctx.newPage();
+  await popup.goto(`chrome-extension://${extId}/popup/popup.html`);
+  const ask = (type) => popup.evaluate(async (type) => {
+    const [t] = await chrome.tabs.query({ url: "https://character.ai/*" });
+    return chrome.tabs.sendMessage(t.id, { type });
+  }, type);
+  await ask("loadAll");
+  let s;
+  for (let i = 0; i < 40; i++) { await tab.waitForTimeout(500); s = await ask("stats"); if (s.job.done && !s.job.running) break; }
+  await ctx.close();
+  if (s.job.running || !/same messages/.test(s.job.message)) fail("going round in circles never stopped: " + JSON.stringify(s.job));
+  if (asked > 12) fail(`asked ${asked} times before stopping`);
+  console.log(`going in circles: stopped after ${asked} requests (${s.job.message})`);
+}
+
 const fail = (m) => { console.error("FAIL:", m); process.exit(1); };
 await run(true);
 await run(false);
@@ -306,4 +342,5 @@ await race();
 await clearThenScroll();
 await interleaved();
 await stopInGap();
+await goingInCircles();
 console.log("LOAD-ALL PASS");

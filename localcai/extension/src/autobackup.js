@@ -57,8 +57,20 @@
     b.startFull();
   }
 
+  // A load that stops making progress must not hold up backups: after 10 minutes without a new message, stop it.
+  let watch = { turns: -1, since: Date.now() };
+  function watchdog() {
+    const b = B();
+    if (!b) return;
+    const j = b.job();
+    if (!j.running) { watch = { turns: -1, since: Date.now() }; return; }
+    if (j.turns !== watch.turns) { watch = { turns: j.turns, since: Date.now() }; return; }
+    if (Date.now() - watch.since > 10 * 60 * 1000) b.stop();
+  }
+
   let checking = false;
   async function tick() {
+    watchdog();
     try { await fullOnce(); } catch { /* extension reloaded */ }
     if (fullFor || checking || !settings.autoOn || Date.now() - savedAt < settings.autoEvery * 60 * 1000) return;
     checking = true;

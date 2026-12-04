@@ -97,7 +97,7 @@ async function fullHistoryOnce() {
   for (let i = 0; i < 20; i++) {
     await t2.waitForTimeout(2000);
     got = await p2.evaluate(() => chrome.storage.local.get(["lastBackup", "fullDone"]));
-    if (got.lastBackup) break;
+    if (got.lastBackup && got.fullDone) break;   // (fullDone is written right after the backup is saved)
   }
   if (!got.lastBackup || got.lastBackup.turns !== PAGES * PER || got.lastBackup.reason !== "full history")
     fail("first visit should save the whole chat: " + JSON.stringify(got.lastBackup));
