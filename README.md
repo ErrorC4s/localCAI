@@ -2,7 +2,20 @@
 
 <p align="center"><b>Bring your characters home.</b></p>
 
-localCAI moves your Character.AI chats, pinned messages, memories, personas, avatars, backgrounds and the characters you created into open, portable files, then lets you keep chatting with them on **a local model you choose**. No cloud, no filters you didn't pick, and no platform that can take them away.
+<p align="center"><b>English</b> · <a href="README.zh-TW.md">繁體中文</a></p>
+
+**Export and back up your Character.AI (c.ai) chats, then keep chatting with your characters on a local AI model.** Free, open source, and everything stays on your computer: nothing is uploaded, there is no account and no tracking.
+
+localCAI moves your Character.AI chats, pinned messages, memories, personas, avatars, backgrounds and the characters you created into open, portable files (SillyTavern-compatible), then lets you keep chatting with them on **a local model you choose**. No cloud, no filters you didn't pick, and no platform that can take them away.
+
+- **Back up today, not in weeks.** Character.AI's official data export arrives by email and can take weeks. localCAI saves a chat's full history in about a minute, even tens of thousands of messages.
+- **Only need a backup?** Install the browser extension, click **Export**, done. The app and a local model are optional.
+- **Want to keep chatting?** Drop the file into the app. It has a built-in engine, so there is nothing else to install.
+
+<p align="center">
+  <img src="store/screenshots/1-extract.png" alt="The localCAI Extractor browser extension exporting a Character.AI chat with 18,432 messages" width="49%">
+  <img src="store/screenshots/2-app.png" alt="The localCAI app continuing an imported Character.AI chat on a local model" width="49%">
+</p>
 
 > ⚠️ localCAI is an independent community project. It is **not affiliated with, endorsed by, or sponsored by Character Technologies, Inc.** ("Character.AI").
 
@@ -153,7 +166,7 @@ NODE_PATH=$(npm root -g) node tests/e2e_extension/e2e.mjs        # extension aga
 NODE_PATH=$(npm root -g) node tests/e2e_extension/load_all.mjs   # "Load full history" auto-scroll
 ```
 
-Every push to `main` that changes the app or the extension builds `localCAI.exe` and the extension zips on GitHub Actions and publishes them as the release for the current version (`localcai/__init__.py`).
+Every push to `main` that changes the app or the extension runs the tests and builds `localCAI.exe` and the extension zips on GitHub Actions. A release for the current version (`localcai/__init__.py`) is published only when the **Build & release** workflow is run by hand (Actions → Build & release → Run workflow) or a `v*` tag is pushed, so the releases page only lists versions meant for users.
 
 Pure Python standard library at runtime, no dependencies, so it stays easy to install for non-developers. The `.lcai.json` format is documented in [`docs/lcai-format.md`](docs/lcai-format.md).
 
