@@ -96,7 +96,7 @@ Your library lives in `~/.localcai/library`, models in `~/.localcai/models` and 
 | From Character.AI | Becomes |
 |---|---|
 | Character name, tagline, description, greeting | Character Card V2 fields |
-| Definition (only for **characters you created**) | Example dialogue (`END_OF_DIALOG` → `<START>`) |
+| Definition (for **characters you created**, and ones whose creator made it public) | Example dialogue (`END_OF_DIALOG` → `<START>`) |
 | Full chat history, oldest first | SillyTavern `.jsonl` chat |
 | Rerolled replies | Swipes |
 | 📌 Pinned messages | Always-on lorebook memories |
